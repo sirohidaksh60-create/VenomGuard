@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VenomGuard (विषकवच) - Rapid Antivenom Finder & Stock Network</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS & JS for Interactive Hospital Maps -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Phosphor Icons CDN -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <style>
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.15); opacity: 0.4; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .pulse-emergency {
+      animation: pulse-ring 2s infinite ease-in-out;
+    }
+    .chat-bubble-received {
+      background: #ffffff;
+      border-radius: 0px 14px 14px 14px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+    .chat-bubble-sent {
+      background: #d9fdd3;
+      border-radius: 14px 0px 14px 14px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans antialiased">
+
+  <!-- TOP APP HEADER -->
+  <header class="bg-slate-950 border-b border-slate-800 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-red-600 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-red-600/30">
+          <i class="ph-bold ph-shield-plus"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <h1 class="text-xl font-extrabold tracking-tight text-white">Venom<span class="text-red-500">Guard</span></h1>
+            <span class="bg-red-500/20 text-red-400 text-xs px-2 py-0.5 rounded-full font-semibold border border-red-500/30">विषकवच</span>
+          </div>
+          <p class="text-xs text-slate-400">Rapid Antivenom & Emergency Dispatch Network</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="hidden md:flex items-center space-x-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+        <button onclick="switchTab('victim')" id="tab-victim" class="tab-btn px-4 py-2 text-sm font-semibold rounded-lg bg-red-600 text-white shadow">
+          <i class="ph-bold ph-first-aid mr-1.5"></i> Emergency Finder
+        </button>
+        <button onclick="switchTab('bot')" id="tab-bot" class="tab-btn px-4 py-2 text-sm font-semibold rounded-lg text-slate-400 hover:text-white">
+          <i class="ph-bold ph-whatsapp-logo mr-1.5"></i> WhatsApp Bot Simulator
+        </button>
+        <button onclick="switchTab('er')" id="tab-er" class="tab-btn px-4 py-2 text-sm font-semibold rounded-lg text-slate-400 hover:text-white relative">
+          <i class="ph-bold ph-hospital mr-1.5"></i> Hospital ER Radar
+          <span id="er-badge" class="ml-1 bg-amber-500 text-slate-950 text-xs px-1.5 py-0.2 rounded-full font-bold">2</span>
+        </button>
+        <button onclick="switchTab('officials')" id="tab-officials" class="tab-btn px-4 py-2 text-sm font-semibold rounded-lg text-slate-400 hover:text-white">
+          <i class="ph-bold ph-chart-polar mr-1.5"></i> Health Command Center
+        </button>
+      </nav>
+
+      <!-- Language & Demo Actions -->
+      <div class="flex items-center space-x-2">
+        <button onclick="toggleLanguage()" id="lang-btn" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200">
+          🌐 <span id="current-lang">English</span>
+        </button>
+        <button onclick="openFirstAidModal()" class="bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 text-xs font-semibold px-3 py-1.5 rounded-lg border border-amber-500/40">
+          <i class="ph-bold ph-lifebuoy mr-1"></i> First Aid Rules
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Tab Bar -->
+    <div class="md:hidden flex overflow-x-auto border-t border-slate-800 bg-slate-950 p-1 text-xs">
+      <button onclick="switchTab('victim')" class="flex-1 py-2 text-center text-red-400 font-bold">🚨 Emergency</button>
+      <button onclick="switchTab('bot')" class="flex-1 py-2 text-center text-slate-400 font-medium">💬 WhatsApp</button>
+      <button onclick="switchTab('er')" class="flex-1 py-2 text-center text-slate-400 font-medium">🏥 ER Radar</button>
+      <button onclick="switchTab('officials')" class="flex-1 py-2 text-center text-slate-400 font-medium">📊 Officials</button>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
+
+    <!-- ========================================== -->
+    <!-- TAB 1: VICTIM EMERGENCY FINDER (PANIC MODE) -->
+    <!-- ========================================== -->
+    <section id="view-victim" class="space-y-6">
+      <!-- Panic Banner -->
+      <div class="bg-gradient-to-r from-red-950/80 via-slate-900 to-slate-900 border border-red-800/50 rounded-2xl p-4 sm:p-6 shadow-xl relative overflow-hidden">
+        <div class="absolute -right-8 -top-8 w-40 h-40 bg-red-600/10 rounded-full blur-2xl"></div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center space-x-2 mb-1">
+              <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-red-500 text-white uppercase tracking-wider">
+                <span class="w-2 h-2 rounded-full bg-white mr-1.5 animate-ping"></span>
+                Emergency Protocol Active
+              </span>
+              <span class="text-xs text-slate-400" id="txt-verified-network">Verified District Hospital Antivenom Network</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white" id="txt-headline">Find Nearest Antivenom Right Now</h2>
+            <p class="text-sm text-slate-300 mt-1" id="txt-subhead">Do not waste critical minutes traveling to hospitals with zero stock. Verified live within seconds.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="triggerLocateUser()" class="bg-red-600 hover:bg-red-500 active:scale-95 text-white font-bold px-4 py-2.5 rounded-xl shadow-lg shadow-red-600/30 flex items-center text-sm transition">
+              <i class="ph-bold ph-crosshair mr-2 text-lg"></i>
+              <span id="btn-use-gps">Auto-Detect My GPS</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Animal Selector (Multi-Animal Support) -->
+        <div class="mt-6">
+          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2" id="txt-select-bite">
+            Step 1: Select Creature / Sting Type
+          </label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <button onclick="selectAnimal('Snake')" id="btn-animal-Snake" class="animal-card active p-3 rounded-xl border-2 border-red-500 bg-red-500/10 hover:bg-red-500/20 text-left transition flex items-center space-x-3">
+              <span class="text-3xl">🐍</span>
+              <div>
+                <div class="font-bold text-white text-base">Snakebite</div>
+                <div class="text-[11px] text-red-300 font-medium">Polyvalent ASV (Big 4)</div>
+              </div>
+            </button>
+
+            <button onclick="selectAnimal('Scorpion')" id="btn-animal-Scorpion" class="animal-card p-3 rounded-xl border-2 border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-left transition flex items-center space-x-3">
+              <span class="text-3xl">🦂</span>
+              <div>
+                <div class="font-bold text-white text-base">Scorpion</div>
+                <div class="text-[11px] text-slate-400">SAV + Prazosin</div>
+              </div>
+            </button>
+
+            <button onclick="selectAnimal('Spider')" id="btn-animal-Spider" class="animal-card p-3 rounded-xl border-2 border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-left transition flex items-center space-x-3">
+              <span class="text-3xl">🕷️</span>
+              <div>
+                <div class="font-bold text-white text-base">Spider / Sting</div>
+                <div class="text-[11px] text-slate-400">Anaphylaxis & Toxin Kit</div>
+              </div>
+            </button>
+
+            <button onclick="selectAnimal('Dog/Rabid Animal')" id="btn-animal-Dog" class="animal-card p-3 rounded-xl border-2 border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-left transition flex items-center space-x-3">
+              <span class="text-3xl">🐕</span>
+              <div>
+                <div class="font-bold text-white text-base">Dog / Rabid Bite</div>
+                <div class="text-[11px] text-slate-400">ARV Vaccine + RIG</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Location Presets (Demo Area: Nashik Rural Pilot) -->
+        <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-slate-400 font-semibold" id="txt-pilot-sim">Simulate Victim Location:</span>
+          <button onclick="setLocationPreset(19.9210, 73.5780, 'Anjaneri Village (Trimbak Highway)')" class="preset-loc px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:text-white border border-slate-700">📍 Anjaneri Village</button>
+          <button onclick="setLocationPreset(19.6974, 73.5594, 'Igatpuri Rural Belt')" class="preset-loc px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:text-white border border-slate-700">📍 Igatpuri Belt</button>
+          <button onclick="setLocationPreset(20.2014, 73.8329, 'Dindori Agricultural Zone')" class="preset-loc px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:text-white border border-slate-700">📍 Dindori Farms</button>
+          <button onclick="setLocationPreset(19.8456, 74.0012, 'Sinnar Industrial/Rural')" class="preset-loc px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 hover:text-white border border-slate-700">📍 Sinnar</button>
+          <span id="current-location-text" class="ml-auto text-emerald-400 font-semibold flex items-center">
+            <i class="ph-bold ph-map-pin mr-1"></i> Anjaneri Village
+          </span>
+        </div>
+      </div>
+
+      <!-- RESULTS GRID & MAP -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Hospital Result Cards (Ranked by ETA & Stock) -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-white flex items-center">
+              <i class="ph-bold ph-shield-check text-emerald-400 mr-2 text-lg"></i>
+              <span id="txt-ranked-hospitals">Ranked Facilities with Verified Stock</span>
+            </h3>
+            <span id="search-counter" class="text-xs bg-slate-800 text-slate-300 px-2 py-1 rounded-lg border border-slate-700">Found 5 Centers</span>
+          </div>
+
+          <div id="hospital-results-container" class="space-y-3">
+            <!-- Dynamically populated via JS -->
+            <div class="p-8 text-center text-slate-400 bg-slate-800/40 rounded-xl border border-slate-800">
+              <i class="ph-bold ph-spinner animate-spin text-3xl mb-2 text-red-500"></i>
+              <p>Scanning district health grid for antivenom...</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Interactive Map of Hospitals & Victim -->
+        <div class="lg:col-span-5 flex flex-col space-y-4">
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex-1 flex flex-col min-h-[350px]">
+            <div class="p-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center">
+                <i class="ph-bold ph-map-trifold mr-1.5 text-red-400"></i> Live Geospatial Grid
+              </span>
+              <div class="flex items-center space-x-2 text-[11px]">
+                <span class="flex items-center text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-500 mr-1"></span> In Stock</span>
+                <span class="flex items-center text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-500 mr-1"></span> Low Stock</span>
+                <span class="flex items-center text-red-400"><span class="w-2 h-2 rounded-full bg-red-500 mr-1"></span> Stockout</span>
+              </div>
+            </div>
+            <div id="victim-map" class="w-full flex-1 min-h-[380px]"></div>
+          </div>
+
+          <!-- Quick First Aid Reminder Card -->
+          <div class="bg-amber-950/30 border border-amber-800/40 rounded-xl p-4">
+            <div class="flex items-start space-x-3">
+              <div class="text-2xl text-amber-400">⚠️</div>
+              <div>
+                <h4 class="text-xs font-bold text-amber-300 uppercase" id="fa-box-title">Critical Do's & Don'ts While Travelling</h4>
+                <p class="text-xs text-amber-200/80 mt-1 leading-relaxed" id="fa-box-text">
+                  <strong>DO:</strong> Keep victim calm, immobilize bitten limb with a splint/cloth. Rush to hospital immediately.<br>
+                  <strong>DO NOT:</strong> Cut the wound, suck venom, or tie tight tourniquets (causes limb necrosis!).
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: WHATSAPP / SMS BOT SIMULATOR -->
+    <!-- ========================================== -->
+    <section id="view-bot" class="hidden space-y-6">
+      <div class="max-w-4xl mx-auto">
+        
+        <!-- Explanation Header -->
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6 mb-6">
+          <div class="flex items-center space-x-3 mb-2">
+            <span class="text-3xl text-emerald-400"><i class="ph-bold ph-whatsapp-logo"></i></span>
+            <div>
+              <h2 class="text-xl font-bold text-white">The Zero-Friction Stock Update Channel</h2>
+              <p class="text-xs text-slate-400">Why rural hospital staff love it: <strong>No app to download, no logins, no 10-step forms.</strong></p>
+            </div>
+          </div>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            In remote Primary Health Centers (PHCs), nurses and duty doctors communicate via WhatsApp. 
+            A staff member sends a 10-second message like <code class="bg-slate-800 text-emerald-400 px-2 py-0.5 rounded font-mono font-bold">ASV 12</code> or <code class="bg-slate-800 text-emerald-400 px-2 py-0.5 rounded font-mono font-bold">Scorpion 4</code>. 
+            The VenomGuard webhook parses it, instantly logs the verified timestamp, and broadcasts the live count across the district.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+          
+          <!-- Realistic Smartphone Mockup -->
+          <div class="md:col-span-7 bg-slate-950 border-4 border-slate-700 rounded-[36px] p-3 shadow-2xl overflow-hidden flex flex-col h-[560px]">
+            <!-- Phone Notch & Speaker -->
+            <div class="w-full flex justify-center items-center py-1">
+              <div class="w-20 h-4 bg-slate-800 rounded-full flex items-center justify-center">
+                <div class="w-2 h-2 rounded-full bg-slate-700 mr-2"></div>
+                <div class="w-6 h-1 bg-slate-700 rounded-full"></div>
+              </div>
+            </div>
+
+            <!-- WhatsApp Header -->
+            <div class="bg-emerald-800 text-white px-4 py-3 rounded-t-2xl flex items-center justify-between shadow">
+              <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center font-bold text-white">
+                  VG
+                </div>
+                <div>
+                  <div class="text-sm font-bold flex items-center">
+                    VenomGuard Health Bot
+                    <i class="ph-fill ph-check-circle text-emerald-300 text-xs ml-1"></i>
+                  </div>
+                  <div class="text-[10px] text-emerald-200">Official District Health Service • Online</div>
+                </div>
+              </div>
+              <div class="text-xs text-emerald-200">24x7</div>
+            </div>
+
+            <!-- Chat Message History -->
+            <div id="chat-messages" class="flex-1 bg-[#efeae2] p-4 overflow-y-auto space-y-3 text-slate-800 text-xs">
+              
+              <!-- System Reminder Bubble -->
+              <div class="flex justify-center">
+                <div class="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-[10px] font-semibold border border-emerald-200">
+                  Daily Stock Re-Verification Ping
+                </div>
+              </div>
+
+              <!-- Bot Prompt Message -->
+              <div class="flex items-start">
+                <div class="chat-bubble-received p-3 max-w-[85%] text-slate-900 leading-snug">
+                  <div class="font-bold text-emerald-700 text-[11px] mb-1">VenomGuard Central Bot</div>
+                  Hello Sister Vandana (Igatpuri SDH). Please confirm your emergency antivenom stock for tonight's emergency shift.<br><br>
+                  Reply with e.g.:<br>
+                  <code class="bg-slate-100 px-1 py-0.5 rounded font-mono font-bold text-slate-700">ASV 12</code> or <code class="bg-slate-100 px-1 py-0.5 rounded font-mono font-bold">Scorpion 5</code>
+                  <div class="text-[9px] text-slate-400 text-right mt-1">10:00 AM</div>
+                </div>
+              </div>
+
+              <!-- Dynamic Simulated Messages will append here -->
+            </div>
+
+            <!-- Chat Input Bar -->
+            <form id="bot-input-form" onsubmit="sendSimulatedMessage(event)" class="bg-[#f0f2f5] p-2 rounded-b-2xl flex items-center space-x-2 border-t border-slate-300">
+              <input type="text" id="bot-input-text" placeholder="Type 'ASV 15' or 'Scorpion 4'..." class="flex-1 text-xs bg-white text-slate-900 px-3 py-2.5 rounded-full border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <button type="submit" class="w-9 h-9 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow transition active:scale-95">
+                <i class="ph-bold ph-paper-plane-right text-sm"></i>
+              </button>
+            </form>
+          </div>
+
+          <!-- Quick Simulation Controls (For Hackathon Judges) -->
+          <div class="md:col-span-5 space-y-4">
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+              <h3 class="text-sm font-bold text-white mb-2 flex items-center">
+                <i class="ph-bold ph-sliders mr-2 text-emerald-400"></i> Judge Interactive Control
+              </h3>
+              <p class="text-xs text-slate-400 mb-3">Tap these 1-click test buttons to simulate live WhatsApp incoming messages from various hospital staff:</p>
+
+              <div class="space-y-2">
+                <button onclick="testQuickMessage('ASV 18')" class="w-full text-left p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 flex items-center justify-between">
+                  <span><strong>Sister Vandana:</strong> "ASV 18"</span>
+                  <span class="text-[10px] bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded font-bold">+18 ASV</span>
+                </button>
+                <button onclick="testQuickMessage('Scorpion 6')" class="w-full text-left p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 flex items-center justify-between">
+                  <span><strong>Trimbak Pharmacist:</strong> "Scorpion 6"</span>
+                  <span class="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-bold">+6 SAV</span>
+                </button>
+                <button onclick="testQuickMessage('ASV 0 (Stockout critical)')" class="w-full text-left p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 flex items-center justify-between">
+                  <span><strong>Sinnar Rural:</strong> "ASV 0 (Stockout)"</span>
+                  <span class="text-[10px] bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded font-bold">0 Vials Alert</span>
+                </button>
+                <button onclick="testQuickMessage('Rabies 25')" class="w-full text-left p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 flex items-center justify-between">
+                  <span><strong>Civil Hospital:</strong> "Rabies 25"</span>
+                  <span class="text-[10px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded font-bold">+25 ARV</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Trust Architecture Card -->
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+              <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Automated Data Trust Engine</h4>
+              <ul class="text-xs text-slate-400 space-y-2">
+                <li class="flex items-start">
+                  <span class="text-emerald-400 mr-2">🟢</span>
+                  <span><strong>&lt; 6 Hours:</strong> Live Fresh verified badge shown to families.</span>
+                </li>
+                <li class="flex items-start">
+                  <span class="text-amber-400 mr-2">🟡</span>
+                  <span><strong>6 - 24 Hours:</strong> Valid daily record.</span>
+                </li>
+                <li class="flex items-start">
+                  <span class="text-orange-400 mr-2">🟠</span>
+                  <span><strong>24 - 72 Hours:</strong> Marked "Unverified — Call First" to avoid false trust.</span>
+                </li>
+                <li class="flex items-start">
+                  <span class="text-red-400 mr-2">🔴</span>
+                  <span><strong>&gt; 72 Hours:</strong> Excluded from primary search so no dying patient is sent there.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: HOSPITAL ER RADAR (PRE-ALERT CONSOLE) -->
+    <!-- ========================================== -->
+    <section id="view-er" class="hidden space-y-6">
+      <div class="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center space-x-2">
+              <span class="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span class="text-xs uppercase font-extrabold tracking-wider text-emerald-400">Live Hospital ER Terminal</span>
+            </div>
+            <h2 class="text-2xl font-black text-white mt-1">Incoming Envenomation Pre-Alerts</h2>
+            <p class="text-xs text-slate-400">Emergency ward heads-up display. Prepares antivenom vials & ICU ventilators before patient arrives.</p>
+          </div>
+          <div class="flex items-center space-x-2">
+            <span class="text-xs text-slate-400">Viewing Center:</span>
+            <select id="er-facility-filter" onchange="filterERAlerts()" class="bg-slate-800 border border-slate-700 text-xs rounded-xl px-3 py-2 text-white font-semibold">
+              <option value="ALL">All District Facilities (Coordinator View)</option>
+              <option value="FAC_001">Nashik Civil Hospital ER</option>
+              <option value="FAC_002">Igatpuri Sub-District Hospital ER</option>
+              <option value="FAC_003">Trimbakeshwar Rural Hospital</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Pre-Alerts Cards List -->
+      <div id="er-alerts-list" class="space-y-4">
+        <!-- Dynamically loaded -->
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: OFFICIALS HEALTH COMMAND CENTER -->
+    <!-- ========================================== -->
+    <section id="view-officials" class="hidden space-y-6">
+      
+      <!-- Key Metric Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 font-semibold uppercase">Tracked Facilities</div>
+          <div class="text-3xl font-extrabold text-white mt-1" id="stat-total-fac">12</div>
+          <div class="text-[11px] text-emerald-400 mt-1 flex items-center">
+            <i class="ph-bold ph-check mr-1"></i> 100% District Coverage
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 font-semibold uppercase">Total Polyvalent ASV Stock</div>
+          <div class="text-3xl font-extrabold text-blue-400 mt-1" id="stat-total-asv">117 Vials</div>
+          <div class="text-[11px] text-slate-400 mt-1">Available across Nashik pilot zone</div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 font-semibold uppercase">Critical Stockout Alerts</div>
+          <div class="text-3xl font-extrabold text-red-400 mt-1" id="stat-stockouts">1 Center</div>
+          <div class="text-[11px] text-red-400 mt-1 font-semibold flex items-center">
+            <i class="ph-bold ph-warning mr-1"></i> Immediate Rebalance Required
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 font-semibold uppercase">Emergency Pre-Alerts Dispatched</div>
+          <div class="text-3xl font-extrabold text-amber-400 mt-1" id="stat-alerts-count">2 Today</div>
+          <div class="text-[11px] text-emerald-400 mt-1">Average Response: &lt; 2 minutes</div>
+        </div>
+      </div>
+
+      <!-- District Facilities Table & Stock Balancing Tool -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Table -->
+        <div class="lg:col-span-8 bg-slate-950 border border-slate-800 rounded-2xl p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-white flex items-center">
+              <i class="ph-bold ph-hospital text-blue-400 mr-2 text-lg"></i>
+              District Health Center Live Stock Inventory
+            </h3>
+            <span class="text-xs text-slate-400">Pilot: Nashik District, Maharashtra</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+              <thead class="bg-slate-900 text-slate-400 uppercase text-[10px] font-bold">
+                <tr>
+                  <th class="py-3 px-3">Facility Name</th>
+                  <th class="py-3 px-2">Type</th>
+                  <th class="py-3 px-2">ASV (Snake)</th>
+                  <th class="py-3 px-2">SAV (Scorpion)</th>
+                  <th class="py-3 px-2">Last Updated</th>
+                  <th class="py-3 px-2">Trust Status</th>
+                  <th class="py-3 px-2 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="facilities-table-body" class="divide-y divide-slate-800">
+                <!-- Populated via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- AI Stock Rebalancing Recommender -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="bg-gradient-to-br from-indigo-950/60 to-slate-950 border border-indigo-800/50 rounded-2xl p-5 shadow-xl">
+            <div class="flex items-center space-x-2 text-indigo-400 text-xs font-bold uppercase mb-2">
+              <i class="ph-bold ph-arrows-left-right text-base"></i>
+              Automated Stock Rebalance Advice
+            </div>
+            <h4 class="text-sm font-bold text-white mb-2">Surplus-to-Deficit Logistics</h4>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              <strong>Problem detected:</strong> Sinnar Rural Hospital has <strong>0 ASV vials</strong> (stockout).<br>
+              <strong>Optimal Transfer Route:</strong> Transfer 8 vials from <strong>Nashik Civil Hospital (34 vials available)</strong>. Distance: 28 km, estimated delivery time: 38 mins.
+            </p>
+            <button onclick="alert('✅ Automated transfer order dispatched to District Medical Store Depot (DMSD). Driver assigned.')" class="mt-4 w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-2.5 rounded-xl shadow transition">
+              <i class="ph-bold ph-truck mr-1.5"></i> Trigger Rebalance Dispatch
+            </button>
+          </div>
+
+          <!-- Outbreak Season Advisory -->
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-5 shadow-xl">
+            <div class="flex items-center space-x-2 text-amber-400 text-xs font-bold uppercase mb-2">
+              <i class="ph-bold ph-chart-line-up text-base"></i>
+              Seasonal Outbreak Warning
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Monsoon harvest season reports 4x surge in Krait and Russell's Viper incidents in tribal paddy fields (Peth & Surgana talukas). Minimum buffer of 15 vials recommended per PHC.
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- MODAL: FIRST AID RULES (WHO/MINISTRY COMPLIANT) -->
+  <div id="first-aid-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative">
+      <button onclick="closeFirstAidModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-xl">
+        <i class="ph-bold ph-x"></i>
+      </button>
+
+      <div class="flex items-center space-x-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-2xl font-bold">
+          <i class="ph-bold ph-shield-warning"></i>
+        </div>
+        <div>
+          <h3 class="text-lg font-bold text-white">First Aid Rules (WHO Compliant)</h3>
+          <p class="text-xs text-slate-400">Emergency Protocol for Snakebite & Venomous Stings</p>
+        </div>
+      </div>
+
+      <div class="space-y-4 text-xs text-slate-200">
+        <div class="bg-emerald-950/40 border border-emerald-800/40 rounded-xl p-3">
+          <div class="font-bold text-emerald-400 uppercase text-[11px] mb-1 flex items-center">
+            <i class="ph-bold ph-check-circle mr-1"></i> What You MUST DO (Right Now)
+          </div>
+          <ul class="list-disc list-inside space-y-1 text-slate-300">
+            <li><strong>Keep Calm & Still:</strong> Venom spreads faster through lymphatics with movement.</li>
+            <li><strong>Immobilize the Limb:</strong> Use a splint or loose sling just like a bone fracture.</li>
+            <li><strong>Remove Constricting Items:</strong> Take off rings, bangles, tight clothes before swelling begins.</li>
+            <li><strong>Rush to Hospital Immediately:</strong> Only anti-snake venom (ASV) is the definitive antidote.</li>
+          </ul>
+        </div>
+
+        <div class="bg-red-950/40 border border-red-800/40 rounded-xl p-3">
+          <div class="font-bold text-red-400 uppercase text-[11px] mb-1 flex items-center">
+            <i class="ph-bold ph-x-circle mr-1"></i> What You MUST NEVER DO (Deadly Myths)
+          </div>
+          <ul class="list-disc list-inside space-y-1 text-slate-300">
+            <li><strong>NEVER cut or bleed the wound:</strong> Causes massive uncontrolled hemorrhage.</li>
+            <li><strong>NEVER suck venom by mouth:</strong> Cinema myth. Does not extract venom and poisons the helper.</li>
+            <li><strong>NEVER apply tight arterial tourniquets:</strong> Cuts off blood supply and causes gangrene/amputation.</li>
+            <li><strong>NEVER apply ice, electric shocks, or herbs.</strong></li>
+            <li><strong>NEVER delay hospital travel for traditional tantriks/faith healers.</strong></li>
+          </ul>
+        </div>
+
+        <p class="text-[11px] text-slate-400 italic">
+          Disclaimer: This application provides logistics and stock tracking. It does not replace immediate in-person clinical assessment by a licensed medical practitioner.
+        </p>
+      </div>
+
+      <div class="mt-6 flex justify-end">
+        <button onclick="closeFirstAidModal()" class="bg-red-600 hover:bg-red-500 text-white font-bold px-5 py-2 rounded-xl text-xs shadow">
+          I Understand & Agree
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DISPATCH PRE-ALERT CONFIRMATION -->
+  <div id="pre-alert-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+      <button onclick="closePreAlertModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-xl">
+        <i class="ph-bold ph-x"></i>
+      </button>
+
+      <div class="flex items-center space-x-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-red-600/20 text-red-400 flex items-center justify-center text-2xl font-bold">
+          <i class="ph-bold ph-paper-plane-tilt"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Send Emergency Pre-Alert</h3>
+          <p class="text-xs text-slate-400" id="modal-target-hospital">Nashik District Civil Hospital</p>
+        </div>
+      </div>
+
+      <form id="pre-alert-form" onsubmit="submitPreAlert(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="modal-facility-id" value="">
+        <input type="hidden" id="modal-eta-minutes" value="20">
+
+        <div>
+          <label class="block text-slate-400 font-semibold mb-1">Victim / Patient Name (Optional)</label>
+          <input type="text" id="modal-victim-name" value="Ramesh Kumar (Farmer)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 font-semibold mb-1">Contact Phone Number</label>
+          <input type="tel" id="modal-victim-phone" value="+91 98221 44556" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 font-semibold mb-1">Symptoms / Bite Details</label>
+          <textarea id="modal-symptoms" rows="2" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white">Bitten on lower foot. Fang puncture marks, swelling, sweating.</textarea>
+        </div>
+
+        <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-700 text-slate-300">
+          <div class="flex justify-between items-center">
+            <span>Estimated Road Arrival:</span>
+            <span class="font-bold text-amber-400 text-sm" id="modal-display-eta">~18 mins</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">This will alert the duty doctor to defrost and prepare antivenom vials now.</p>
+        </div>
+
+        <button type="submit" class="w-full bg-red-600 hover:bg-red-500 font-bold text-white py-3 rounded-xl shadow-lg shadow-red-600/30 transition text-sm">
+          🚨 Dispatch Alert to Hospital Ward Now
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script src="/static/app.js"></script>
+</body>
+</html>
